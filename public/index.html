@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Localization Sheet Merger</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #232733;
+      --border: #2e3345;
+      --text: #e2e4ea;
+      --text-dim: #8b8fa3;
+      --accent: #6c63ff;
+      --accent-glow: rgba(108, 99, 255, 0.25);
+      --green: #34d399;
+      --orange: #fb923c;
+      --red: #f87171;
+      --yellow: #fbbf24;
+      --blue: #60a5fa;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 40px 24px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #6c63ff, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--text-dim);
+      font-size: 0.95rem;
+    }
+
+    .upload-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 32px;
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 32px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: var(--surface);
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: var(--surface2);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .drop-zone.has-file {
+      border-color: var(--green);
+      border-style: solid;
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .drop-zone .icon {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    .drop-zone .label {
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .drop-zone .sublabel {
+      color: var(--text-dim);
+      font-size: 0.8rem;
+    }
+
+    .drop-zone .filename {
+      color: var(--green);
+      font-size: 0.85rem;
+      margin-top: 8px;
+      word-break: break-all;
+    }
+
+    .options-row {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin-bottom: 32px;
+      background: var(--surface);
+      padding: 16px 24px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .options-row label {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .options-row input[type="color"] {
+      width: 36px;
+      height: 28px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .color-preview {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      vertical-align: middle;
+      border: 1px solid var(--border);
+    }
+
+    .merge-btn {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #6c63ff, #5a52d5);
+      color: white;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+    }
+
+    .merge-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px var(--accent-glow);
+    }
+
+    .merge-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .merge-btn.loading {
+      position: relative;
+      color: transparent;
+    }
+
+    .merge-btn.loading::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      content: 'Merging...';
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Report section */
+    .report {
+      margin-top: 40px;
+      display: none;
+    }
+
+    .report.visible { display: block; }
+
+    .report h2 {
+      font-size: 1.4rem;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .download-bar {
+      background: var(--surface);
+      border: 1px solid var(--green);
+      border-radius: 12px;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+    }
+
+    .download-bar .info {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .download-btn {
+      padding: 10px 24px;
+      border: none;
+      border-radius: 8px;
+      background: var(--green);
+      color: var(--bg);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .download-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(52, 211, 153, 0.3);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .stat-card .number {
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stat-card .desc {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-top: 6px;
+    }
+
+    .stat-card.green .number { color: var(--green); }
+    .stat-card.orange .number { color: var(--orange); }
+    .stat-card.red .number { color: var(--red); }
+    .stat-card.blue .number { color: var(--blue); }
+
+    /* Fun stats */
+    .fun-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .fun-stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .fun-stat .fun-icon {
+      font-size: 1.4rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .fun-stat .fun-label {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+
+    .fun-stat .fun-value {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+
+    /* Sheet details */
+    .sheet-section {
+      margin-bottom: 24px;
+    }
+
+    .sheet-header {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px 10px 0 0;
+      padding: 14px 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+      transition: background 0.15s;
+    }
+
+    .sheet-header:hover {
+      background: var(--surface);
+    }
+
+    .sheet-header h3 {
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sheet-header .badges {
+      display: flex;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .badge.changed { background: rgba(251, 163, 60, 0.15); color: var(--orange); }
+    .badge.new { background: rgba(96, 165, 250, 0.15); color: var(--blue); }
+    .badge.removed { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+
+    .sheet-body {
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height 0.3s ease;
+    }
+
+    .sheet-body.open {
+      max-height: 5000px;
+    }
+
+    .sheet-body-inner {
+      padding: 16px 20px;
+    }
+
+    /* Coverage bar */
+    .coverage-section { margin-bottom: 16px; }
+    .coverage-section h4 {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+    }
+
+    .coverage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 8px;
+    }
+
+    .coverage-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+    }
+
+    .coverage-item .lang-name {
+      width: 140px;
+      flex-shrink: 0;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .coverage-bar {
+      flex: 1;
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .coverage-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.5s ease;
+    }
+
+    .coverage-pct {
+      width: 36px;
+      text-align: right;
+      font-weight: 600;
+      font-size: 0.75rem;
+    }
+
+    /* Changes table */
+    .changes-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin-top: 12px;
+    }
+
+    .changes-table th {
+      text-align: left;
+      padding: 8px 12px;
+      background: var(--surface2);
+      color: var(--text-dim);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .changes-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .changes-table .key-cell {
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      color: var(--accent);
+      min-width: 280px;
+      word-break: break-all;
+    }
+
+    .changes-table .old-text { color: var(--red); }
+    .changes-table .new-text { color: var(--green); }
+
+    .section-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin: 16px 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .section-label.changed-label { color: var(--orange); }
+    .section-label.new-label { color: var(--blue); }
+    .section-label.removed-label { color: var(--red); }
+
+    .arrow { transition: transform 0.2s; display: inline-block; }
+    .arrow.open { transform: rotate(90deg); }
+
+    .error-msg {
+      background: rgba(248, 113, 113, 0.1);
+      border: 1px solid var(--red);
+      border-radius: 10px;
+      padding: 16px 20px;
+      color: var(--red);
+      margin-top: 16px;
+      display: none;
+    }
+
+    .error-msg.visible { display: block; }
+
+    .key-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .key-tag {
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    .collapse-toggle {
+      font-size: 0.75rem;
+      color: var(--accent);
+      cursor: pointer;
+      margin-left: 8px;
+      border: none;
+      background: none;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Localization Sheet Merger</h1>
+      <p>Upload your master English sheet and translation sheet to merge them into one</p>
+    </header>
+
+    <div class="upload-section">
+      <div class="drop-zone" id="masterZone">
+        <input type="file" accept=".xlsx" id="masterFile">
+        <span class="icon">&#128220;</span>
+        <div class="label">Master Sheet</div>
+        <div class="sublabel">Current English, dictates formatting</div>
+        <div class="filename" id="masterName"></div>
+      </div>
+
+      <div class="drop-zone" id="transZone">
+        <input type="file" accept=".xlsx" id="transFile">
+        <span class="icon">&#127760;</span>
+        <div class="label">Translation Sheet</div>
+        <div class="sublabel">Contains localized text to merge in</div>
+        <div class="filename" id="transName"></div>
+      </div>
+    </div>
+
+    <div class="options-row">
+      <label>
+        Changed English highlight:
+        <input type="color" id="highlightColor" value="#FFA500">
+      </label>
+    </div>
+
+    <button class="merge-btn" id="mergeBtn" disabled>Merge Sheets</button>
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="report" id="report">
+      <h2>Merge Report</h2>
+
+      <div class="download-bar" id="downloadBar">
+        <span class="info">Merged file ready for download</span>
+        <button class="download-btn" id="downloadBtn">Download XLSX</button>
+      </div>
+
+      <div class="summary-grid" id="summaryGrid"></div>
+      <div class="fun-stats" id="funStats"></div>
+      <div id="sheetDetails"></div>
+    </div>
+  </div>
+
+  <script>
+    const masterFile = document.getElementById('masterFile');
+    const transFile = document.getElementById('transFile');
+    const masterZone = document.getElementById('masterZone');
+    const transZone = document.getElementById('transZone');
+    const masterName = document.getElementById('masterName');
+    const transName = document.getElementById('transName');
+    const mergeBtn = document.getElementById('mergeBtn');
+    const highlightColor = document.getElementById('highlightColor');
+
+    const errorMsg = document.getElementById('errorMsg');
+    const reportDiv = document.getElementById('report');
+
+    let mergedBlob = null;
+
+    // Color picker sync
+    highlightColor.addEventListener('input', () => {
+    });
+
+    // File inputs
+    function setupDropZone(zone, input, nameEl) {
+      input.addEventListener('change', () => {
+        if (input.files.length) {
+          nameEl.textContent = input.files[0].name;
+          zone.classList.add('has-file');
+          checkReady();
+        }
+      });
+
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        zone.classList.add('dragover');
+      });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) {
+          input.files = e.dataTransfer.files;
+          nameEl.textContent = e.dataTransfer.files[0].name;
+          zone.classList.add('has-file');
+          checkReady();
+        }
+      });
+    }
+
+    setupDropZone(masterZone, masterFile, masterName);
+    setupDropZone(transZone, transFile, transName);
+
+    function checkReady() {
+      mergeBtn.disabled = !(masterFile.files.length && transFile.files.length);
+    }
+
+    // Merge
+    mergeBtn.addEventListener('click', async () => {
+      mergeBtn.disabled = true;
+      mergeBtn.classList.add('loading');
+      errorMsg.classList.remove('visible');
+      reportDiv.classList.remove('visible');
+
+      try {
+        const fd = new FormData();
+        fd.append('master', masterFile.files[0]);
+        fd.append('translation', transFile.files[0]);
+        fd.append('highlightColor', highlightColor.value);
+
+        const resp = await fetch('/merge', { method: 'POST', body: fd });
+
+        if (!resp.ok) {
+          const err = await resp.json();
+          throw new Error(err.error || 'Merge failed');
+        }
+
+        const reportB64 = resp.headers.get('X-Merge-Report');
+        const bytes = Uint8Array.from(atob(reportB64), c => c.charCodeAt(0));
+        const report = JSON.parse(new TextDecoder().decode(bytes));
+
+        mergedBlob = await resp.blob();
+        renderReport(report);
+      } catch (err) {
+        errorMsg.textContent = err.message;
+        errorMsg.classList.add('visible');
+      } finally {
+        mergeBtn.classList.remove('loading');
+        mergeBtn.disabled = false;
+      }
+    });
+
+    // Download
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      if (!mergedBlob) return;
+      const url = URL.createObjectURL(mergedBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'merged_localization.xlsx';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const ICONS = {
+      fire: '\uD83D\uDD25',
+      globe: '\uD83C\uDF0D',
+      trophy: '\uD83C\uDFC6',
+      warning: '\u26A0\uFE0F',
+      pencil: '\u270F\uFE0F',
+      sparkles: '\u2728',
+      tombstone: '\uD83E\uDEA6',
+    };
+
+    function renderReport(r) {
+      // Summary cards
+      const grid = document.getElementById('summaryGrid');
+      grid.innerHTML = `
+        <div class="stat-card blue">
+          <div class="number">${r.totalKeysProcessed.toLocaleString()}</div>
+          <div class="desc">Total Keys</div>
+        </div>
+        <div class="stat-card orange">
+          <div class="number">${r.totalChanged}</div>
+          <div class="desc">English Changed</div>
+        </div>
+        <div class="stat-card green">
+          <div class="number">${r.totalNew}</div>
+          <div class="desc">New Keys</div>
+        </div>
+        <div class="stat-card red">
+          <div class="number">${r.totalRemoved}</div>
+          <div class="desc">Removed Keys</div>
+        </div>
+      `;
+
+      // Fun stats
+      const funDiv = document.getElementById('funStats');
+      funDiv.innerHTML = r.funStats.map(s => `
+        <div class="fun-stat">
+          <span class="fun-icon">${ICONS[s.icon] || ''}</span>
+          <div>
+            <div class="fun-label">${esc(s.label)}</div>
+            <div class="fun-value">${esc(s.value)}</div>
+          </div>
+        </div>
+      `).join('');
+
+      // Per-sheet details
+      const details = document.getElementById('sheetDetails');
+      details.innerHTML = r.sheets.map((s, i) => `
+        <div class="sheet-section">
+          <div class="sheet-header" onclick="toggleSheet(${i})">
+            <h3>
+              <span class="arrow" id="arrow-${i}">\u25B6</span>
+              ${esc(s.sheetName)}
+              <span style="color:var(--text-dim);font-weight:400;font-size:0.85rem">(${s.totalKeys} keys)</span>
+            </h3>
+            <div class="badges">
+              ${s.changedKeys.length ? `<span class="badge changed">${s.changedKeys.length} changed</span>` : ''}
+              ${s.newKeys.length ? `<span class="badge new">${s.newKeys.length} new</span>` : ''}
+              ${s.removedKeys.length ? `<span class="badge removed">${s.removedKeys.length} removed</span>` : ''}
+            </div>
+          </div>
+          <div class="sheet-body" id="body-${i}">
+            <div class="sheet-body-inner">
+              ${renderCoverage(s)}
+              ${renderChangedKeys(s)}
+              ${renderNewKeys(s)}
+              ${renderRemovedKeys(s)}
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      reportDiv.classList.add('visible');
+    }
+
+    function renderCoverage(s) {
+      const entries = Object.entries(s.coverage);
+      if (!entries.length) return '';
+      return `
+        <div class="coverage-section">
+          <h4>Translation Coverage</h4>
+          <div class="coverage-grid">
+            ${entries.map(([lang, pct]) => {
+              const color = pct > 80 ? 'var(--green)' : pct > 50 ? 'var(--yellow)' : 'var(--red)';
+              return `
+                <div class="coverage-item">
+                  <span class="lang-name" title="${esc(lang)}">${esc(lang)}</span>
+                  <div class="coverage-bar"><div class="coverage-fill" style="width:${pct}%;background:${color}"></div></div>
+                  <span class="coverage-pct" style="color:${color}">${pct}%</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderChangedKeys(s) {
+      if (!s.changedKeys.length) return '';
+      const MAX = 50;
+      const items = s.changedKeys.slice(0, MAX);
+      return `
+        <div class="section-label changed-label">\u270F\uFE0F English Changes (${s.changedKeys.length})</div>
+        <table class="changes-table">
+          <thead><tr><th>Key</th><th>Old English (Translation)</th><th>New English (Master)</th></tr></thead>
+          <tbody>
+            ${items.map(c => `
+              <tr>
+                <td class="key-cell">${esc(c.key)}</td>
+                <td class="old-text">${esc(c.translationEnglish)}</td>
+                <td class="new-text">${esc(c.masterEnglish)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        ${s.changedKeys.length > MAX ? `<div style="color:var(--text-dim);font-size:0.8rem;margin-top:6px">...and ${s.changedKeys.length - MAX} more</div>` : ''}
+      `;
+    }
+
+    function renderNewKeys(s) {
+      if (!s.newKeys.length) return '';
+      const MAX = 30;
+      const items = s.newKeys.slice(0, MAX);
+      return `
+        <div class="section-label new-label">\u2728 New Keys (${s.newKeys.length})</div>
+        <div class="key-list">
+          ${items.map(k => `<span class="key-tag">${esc(k.key)}</span>`).join('')}
+          ${s.newKeys.length > MAX ? `<span class="key-tag" style="color:var(--text-dim)">+${s.newKeys.length - MAX} more</span>` : ''}
+        </div>
+      `;
+    }
+
+    function renderRemovedKeys(s) {
+      if (!s.removedKeys.length) return '';
+      const MAX = 30;
+      const items = s.removedKeys.slice(0, MAX);
+      return `
+        <div class="section-label removed-label">\uD83D\uDDD1\uFE0F Removed Keys (${s.removedKeys.length})</div>
+        <div class="key-list">
+          ${items.map(k => `<span class="key-tag">${esc(k.key)}</span>`).join('')}
+          ${s.removedKeys.length > MAX ? `<span class="key-tag" style="color:var(--text-dim)">+${s.removedKeys.length - MAX} more</span>` : ''}
+        </div>
+      `;
+    }
+
+    function toggleSheet(i) {
+      const body = document.getElementById('body-' + i);
+      const arrow = document.getElementById('arrow-' + i);
+      body.classList.toggle('open');
+      arrow.classList.toggle('open');
+    }
+
+    function esc(s) {
+      if (!s) return '';
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+  </script>
+</body>
+</html>
